@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; font-size: 13px; color: #333; background: #f9f9f9; }
+
+  h2 { font-size: 15px; padding: 12px 14px 8px; background: #1a73e8; color: #fff; margin: 0; }
+
+  .tabs { display: flex; background: #e8f0fe; border-bottom: 1px solid #c5cae9; }
+  .tab { flex: 1; padding: 8px 4px; text-align: center; cursor: pointer; font-size: 12px; color: #555; border: none; background: none; }
+  .tab.active { font-weight: bold; color: #1a73e8; border-bottom: 2px solid #1a73e8; }
+
+  .panel { display: none; padding: 12px 14px; }
+  .panel.active { display: block; }
+
+  label { display: block; font-size: 11px; font-weight: bold; color: #555; margin-top: 10px; margin-bottom: 2px; }
+  input, textarea, select {
+    width: 100%; padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px;
+  }
+  textarea { resize: vertical; min-height: 50px; }
+
+  .legend { margin: 10px 0; }
+  .legend-item { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 12px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  .dot-job { background: #00bcd4; }
+  .dot-transcript { background: #e53935; }
+  .dot-invoice { background: #fdd835; border: 1px solid #bbb; }
+
+  .section-header {
+    font-size: 11px; font-weight: bold; text-transform: uppercase;
+    color: #888; margin: 14px 0 4px; border-top: 1px solid #e0e0e0; padding-top: 10px;
+  }
+
+  .btn {
+    display: block; width: 100%; margin-top: 14px;
+    padding: 9px; background: #1a73e8; color: #fff;
+    border: none; border-radius: 4px; font-size: 13px; cursor: pointer;
+  }
+  .btn:hover { background: #1558b0; }
+  .btn-outline {
+    background: #fff; color: #1a73e8; border: 1px solid #1a73e8; margin-top: 6px;
+  }
+  .btn-outline:hover { background: #e8f0fe; }
+
+  #status { margin-top: 10px; padding: 8px; border-radius: 4px; font-size: 12px; display: none; }
+  #status.ok { background: #e6f4ea; color: #137333; display: block; }
+  #status.err { background: #fce8e6; color: #c5221f; display: block; }
+
+  .upcoming-list { margin-top: 8px; }
+  .upcoming-item {
+    padding: 7px 8px; margin: 4px 0; border-radius: 4px;
+    border-left: 4px solid #ccc; background: #fff; font-size: 12px; line-height: 1.4;
+  }
+  .upcoming-item.job { border-color: #00bcd4; }
+  .upcoming-item.transcript { border-color: #e53935; }
+  .upcoming-item.invoice { border-color: #f9a825; }
+  .upcoming-item .date { color: #888; font-size: 11px; }
+  .loading { color: #888; font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<h2>Court Reporter Planner</h2>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('add')">Add Job</button>
+  <button class="tab" onclick="switchTab('upcoming')">Upcoming</button>
+  <button class="tab" onclick="switchTab('legend')">Legend</button>
+</div>
+
+<!-- ADD JOB PANEL -->
+<div id="panel-add" class="panel active">
+
+  <div class="section-header">Job / Deposition</div>
+  <label>Case Name *</label>
+  <input id="caseName" placeholder="e.g. Smith v. Jones" />
+
+  <label>Attorney *</label>
+  <input id="attorney" placeholder="Attorney name" />
+
+  <label>Law Firm</label>
+  <input id="firm" placeholder="Firm name" />
+
+  <label>Witness / Deponent</label>
+  <input id="witness" placeholder="Witness name" />
+
+  <label>Job Date *</label>
+  <input id="jobDate" type="date" />
+
+  <label>Start Time</label>
+  <input id="jobTime" type="time" value="09:00" />
+
+  <label>Duration (hours)</label>
+  <input id="durationHours" type="number" min="0.5" max="12" step="0.5" value="2" />
+
+  <label>Location / Address</label>
+  <input id="location" placeholder="Address or Zoom link" />
+
+  <label>Notes</label>
+  <textarea id="notes" placeholder="Exhibits, rough draft requested, etc."></textarea>
+
+  <div class="section-header">Transcript Due Date</div>
+  <label>Transcript Due (leave blank if unknown)</label>
+  <input id="transcriptDue" type="date" />
+
+  <div class="section-header">Invoice / Payment</div>
+  <label>Invoice Due Date</label>
+  <input id="invoiceDue" type="date" />
+
+  <label>Invoice Amount</label>
+  <input id="invoiceAmount" placeholder="e.g. $450.00" />
+
+  <button class="btn" onclick="submitJob()">Add to Google Calendar</button>
+  <button class="btn btn-outline" onclick="clearForm()">Clear Form</button>
+
+  <div id="status"></div>
+</div>
+
+<!-- UPCOMING PANEL -->
+<div id="panel-upcoming" class="panel">
+  <div class="loading" id="upcoming-loading">Loading upcoming events...</div>
+  <div class="upcoming-list" id="upcoming-list"></div>
+</div>
+
+<!-- LEGEND PANEL -->
+<div id="panel-legend" class="panel">
+  <p style="font-size:12px; margin-bottom:10px; color:#555;">
+    Events are added to your default Google Calendar with color-coding and pop-up reminders.
+  </p>
+  <div class="legend">
+    <div class="legend-item"><div class="dot dot-job"></div> Deposition / Hearing job (reminder 1 day before)</div>
+    <div class="legend-item"><div class="dot dot-transcript"></div> Transcript due date (reminder 3 days before)</div>
+    <div class="legend-item"><div class="dot dot-invoice"></div> Invoice / payment due (reminder 3 days before)</div>
+  </div>
+  <p style="font-size:12px; margin-top:14px; color:#555;">
+    All events for the same case share the case name in brackets (e.g. <strong>[Smith v. Jones]</strong>) so they group together when searching your calendar.
+  </p>
+</div>
+
+<script>
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(function(t, i) {
+    var names = ['add','upcoming','legend'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.panel').forEach(function(p) {
+    p.classList.remove('active');
+  });
+  document.getElementById('panel-' + name).classList.add('active');
+  if (name === 'upcoming') loadUpcoming();
+}
+
+function submitJob() {
+  var caseName = document.getElementById('caseName').value.trim();
+  var attorney = document.getElementById('attorney').value.trim();
+  var jobDate  = document.getElementById('jobDate').value;
+
+  if (!caseName || !attorney || !jobDate) {
+    showStatus('Please fill in Case Name, Attorney, and Job Date.', false);
+    return;
+  }
+
+  var data = {
+    caseName:       caseName,
+    attorney:       attorney,
+    firm:           document.getElementById('firm').value.trim(),
+    witness:        document.getElementById('witness').value.trim(),
+    jobDate:        jobDate,
+    jobTime:        document.getElementById('jobTime').value,
+    durationHours:  parseFloat(document.getElementById('durationHours').value) || 2,
+    location:       document.getElementById('location').value.trim(),
+    notes:          document.getElementById('notes').value.trim(),
+    transcriptDue:  document.getElementById('transcriptDue').value,
+    invoiceDue:     document.getElementById('invoiceDue').value,
+    invoiceAmount:  document.getElementById('invoiceAmount').value.trim()
+  };
+
+  showStatus('Saving to calendar…', null);
+  google.script.run
+    .withSuccessHandler(function(msg) { showStatus(msg, true); })
+    .withFailureHandler(function(err) { showStatus('Error: ' + err.message, false); })
+    .saveJob(data);
+}
+
+function showStatus(msg, ok) {
+  var el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = ok === true ? 'ok' : ok === false ? 'err' : '';
+  if (ok === null) el.style.display = 'block';
+}
+
+function clearForm() {
+  ['caseName','attorney','firm','witness','jobDate','jobTime','location','notes',
+   'transcriptDue','invoiceDue','invoiceAmount'].forEach(function(id) {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('jobTime').value = '09:00';
+  document.getElementById('durationHours').value = '2';
+  document.getElementById('status').style.display = 'none';
+}
+
+function loadUpcoming() {
+  var loading = document.getElementById('upcoming-loading');
+  var list    = document.getElementById('upcoming-list');
+  loading.style.display = 'block';
+  list.innerHTML = '';
+  google.script.run
+    .withSuccessHandler(function(events) {
+      loading.style.display = 'none';
+      if (!events.length) {
+        list.innerHTML = '<p style="color:#888;font-size:12px;">No court reporter events in the next 30 days.</p>';
+        return;
+      }
+      events.forEach(function(e) {
+        var type = e.title.indexOf('DEPOSITION') > -1 ? 'job'
+                 : e.title.indexOf('TRANSCRIPT') > -1 ? 'transcript'
+                 : 'invoice';
+        var d    = new Date(e.start);
+        var dateStr = e.allDay
+          ? d.toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})
+          : d.toLocaleString(undefined,  {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+        var div  = document.createElement('div');
+        div.className = 'upcoming-item ' + type;
+        div.innerHTML = '<strong>' + e.title + '</strong><br><span class="date">' + dateStr + '</span>';
+        list.appendChild(div);
+      });
+    })
+    .withFailureHandler(function(err) {
+      loading.style.display = 'none';
+      list.innerHTML = '<p style="color:#c5221f;font-size:12px;">Could not load events: ' + err.message + '</p>';
+    })
+    .getUpcoming();
+}
+</script>
+</body>
+</html>
