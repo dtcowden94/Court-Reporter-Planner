@@ -109,9 +109,10 @@ function handleSave(e) {
 
   var msgs = ['Deposition event added.'];
 
-  // Transcript due
+  // Transcript due - default to 10 business days after job if not specified
   var txMs = f['transcriptDue'] && f['transcriptDue']['dateInput']
     ? f['transcriptDue']['dateInput']['msSinceEpoch'] : null;
+  if (!txMs) txMs = addBusinessDays(jobStart, 10).getTime();
   if (txMs) {
     var txDate = new Date(txMs);
     var txEvent = cal.createAllDayEvent(
@@ -123,10 +124,9 @@ function handleSave(e) {
     msgs.push('Transcript due date added.');
   }
 
-  // Invoice due — default to 10 business days after job if not specified
+  // Invoice due 
   var invMs = f['invoiceDue'] && f['invoiceDue']['dateInput']
     ? f['invoiceDue']['dateInput']['msSinceEpoch'] : null;
-  if (!invMs) invMs = addBusinessDays(jobStart, 10).getTime();
   if (invMs) {
     var invDate = new Date(invMs);
     var amt     = getField(f, 'invoiceAmount');
