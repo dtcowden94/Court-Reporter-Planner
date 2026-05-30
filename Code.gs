@@ -123,9 +123,10 @@ function handleSave(e) {
     msgs.push('Transcript due date added.');
   }
 
-  // Invoice due
+  // Invoice due — default to 10 business days after job if not specified
   var invMs = f['invoiceDue'] && f['invoiceDue']['dateInput']
     ? f['invoiceDue']['dateInput']['msSinceEpoch'] : null;
+  if (!invMs) invMs = addBusinessDays(jobStart, 10).getTime();
   if (invMs) {
     var invDate = new Date(invMs);
     var amt     = getField(f, 'invoiceAmount');
@@ -173,6 +174,17 @@ function notify(msg) {
   return CardService.newActionResponseBuilder()
     .setNotification(CardService.newNotification().setText(msg))
     .build();
+}
+
+function addBusinessDays(date, days) {
+  var result = new Date(date);
+  var added = 0;
+  while (added < days) {
+    result.setDate(result.getDate() + 1);
+    var dow = result.getDay();
+    if (dow !== 0 && dow !== 6) added++; // skip Saturday (6) and Sunday (0)
+  }
+  return result;
 }
 
 function getField(formInputs, name) {
